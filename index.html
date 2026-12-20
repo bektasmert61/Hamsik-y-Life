@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#172b2b"><title>HAMSİKÖY LIFE</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#172b2b;font-family:system-ui,Arial;color:#fff;touch-action:none}
+canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none}.panel{background:#101d1dcc;border:1px solid #ffffff30;border-radius:12px;padding:8px 11px;backdrop-filter:blur(5px);font-size:12px}
+#brand{position:absolute;top:12px;left:12px;font-weight:900;letter-spacing:1.5px;font-size:17px;text-shadow:0 2px 5px #000}
+#stats{position:absolute;top:12px;right:12px;text-align:right;line-height:1.6}
+#hint{position:absolute;top:78px;left:50%;transform:translateX(-50%);max-width:85%;text-align:center}
+#controls{position:absolute;inset:0}
+#stick{position:absolute;left:22px;bottom:22px;width:126px;height:126px;border-radius:50%;background:#ffffff20;border:2px solid #ffffff65;pointer-events:auto}
+#nub{position:absolute;width:52px;height:52px;border-radius:50%;background:#ffffff9c;left:35px;top:35px}
+#rightControls{position:absolute;right:14px;bottom:18px;display:grid;grid-template-columns:repeat(2,65px);gap:8px;pointer-events:auto}
+button{border:1px solid #ffffff70;background:#132b2bdc;color:white;border-radius:13px;min-height:52px;font-weight:700;font-size:12px;touch-action:none}
+button:active{background:#e2a94b;color:#172020}
+#actions{position:absolute;right:14px;top:105px;display:flex;flex-direction:column;gap:7px;pointer-events:auto}
+#actions button{min-height:40px;padding:0 12px}
+#map{position:absolute;left:12px;top:65px;width:116px;height:116px;border:2px solid #fff8;border-radius:9px;background:#244c3cbb}
+#toast{position:absolute;left:50%;bottom:165px;transform:translateX(-50%);max-width:85%;text-align:center;display:none}
+#start{position:absolute;inset:0;background:linear-gradient(#102424dd,#102424ee);display:flex;align-items:center;justify-content:center;pointer-events:auto}
+#start .card{max-width:520px;margin:20px;padding:26px;border:1px solid #ffffff45;border-radius:20px;background:#142a2a}
+#start h1{font-size:30px;margin:0 0 4px}#start p{color:#d3dfd6;line-height:1.5;font-size:14px}
+#start button{width:100%;background:#d49b45;color:#172020;font-size:16px;min-height:54px}
+@media(orientation:portrait){#start:after{content:"En iyi deneyim için telefonu yatay çevirin.";position:absolute;bottom:10px;font-size:11px;color:#ddd}}
+</style>
+</head>
+<body>
+<div id="hud">
+ <div id="brand">HAMSİKÖY <span style="color:#e6b35f">LIFE</span></div>
+ <div id="stats" class="panel">Gün <span id="day">1</span> · <span id="clock">08:00</span><br><span id="weather">Güneşli</span> · ₺<span id="money">250</span></div>
+ <canvas id="map" width="180" height="180"></canvas>
+ <div id="hint" class="panel">Köyü keşfet · Yakındaki kişilerle konuş</div>
+ <div id="actions"><button id="interact">ETKİLEŞİM</button><button id="vehicle">ARACA BİN</button><button id="weatherBtn">HAVA</button><button id="save">KAYDET</button></div>
+ <div id="controls">
+  <div id="stick"><div id="nub"></div></div>
+  <div id="rightControls"><button id="gas">GAZ ▲</button><button id="brake">FREN ▼</button><button id="left">◀ SOL</button><button id="right">SAĞ ▶</button><button id="jump">ZIPLA</button><button id="mapBtn">HARİTA</button></div>
+ </div>
+ <div id="toast" class="panel"></div>
+</div>
+<div id="start"><div class="card"><h1>HAMSİKÖY LIFE</h1><div style="color:#e6b35f;font-weight:700">MAÇKA · TRABZON · TÜRKİYE</div><p>Dağların arasındaki Hamsiköy'de kendi hayatını yaşa. Yürü, köyü keşfet, araç kullan, dükkânları ziyaret et ve yayla havasının tadını çıkar.</p><p><b>Kontroller:</b> Sol joystick hareket · Sağ tarafta kamera · Gaz/fren araçta · Etkileşim yakındaki kişiler ve dükkânlar için.</p><button id="play">OYUNA BAŞLA</button></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x9cc7d0); scene.fog=new THREE.Fog(0x9cc7d0,65,260);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,600);
+const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
+renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=false;document.body.appendChild(renderer.domElement);
+const hemi=new THREE.HemisphereLight(0xd9efff,0x4b6045,2.0);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xffe1ae,2.1);sun.position.set(-50,100,35);scene.add(sun);
+const mat=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const grass=mat(0x527b49),road=mat(0x42494a),stone=mat(0x77776c),wood=mat(0x79563b),roof=mat(0x803d32),white=mat(0xe8e0cf),green=mat(0x345b3b),blue=mat(0x345f83);
+function box(x,y,z,sx,sy,sz,m){let o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),m);o.position.set(x,y,z);scene.add(o);return o}
+function cylinder(x,y,z,r,h,m){let o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,7),m);o.position.set(x,y,z);scene.add(o);return o}
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(520,520),grass);ground.rotation.x=-Math.PI/2;ground.position.y=-.3;scene.add(ground);
+// layered mountains
+for(let i=0;i<24;i++){let a=i/24*Math.PI*2,r=190+Math.random()*35,h=55+Math.random()*70;let m=new THREE.Mesh(new THREE.ConeGeometry(35+Math.random()*25,h,7),mat(i%3===0?0x536c61:0x405e52));m.position.set(Math.cos(a)*r,h/2-4,Math.sin(a)*r);scene.add(m)}
+// winding village road, segmented curving path
+const roadPts=[];for(let i=0;i<=100;i++){let z=-125+i*2.5;roadPts.push(new THREE.Vector3(Math.sin(i*.075)*19,.02,z))}
+const curve=new THREE.CatmullRomCurve3(roadPts);const roadMesh=new THREE.Mesh(new THREE.TubeGeometry(curve,220,4.4,8,false),road);scene.add(roadMesh);
+for(let i=0;i<55;i++){let z=-125+i*4.6,x=Math.sin(i*.14)*20;let side=i%2?1:-1;let px=x+side*(11+Math.random()*9),pz=z+(Math.random()-.5)*5;
+ // house
+ let w=7+Math.random()*3,d=6+Math.random()*3,h=4+Math.random()*2;
+ box(px,h/2,pz,w,h,d,i%3===0?white:wood);
+ let r=new THREE.Mesh(new THREE.ConeGeometry(w*.78,3.3,4),roof);r.position.set(px,h+1.2,pz);r.rotation.y=Math.PI/4;scene.add(r);
+ box(px,h*.42,pz+d/2+.04,1.2,2,.12,mat(0x4b3426));
+ // garden fence
+ for(let j=-1;j<=1;j++){box(px+j*3,.55,pz+8, .12,1.1,5,white)}
+}
+ // trees and river
+for(let i=0;i<170;i++){let x=(Math.random()-.5)*300,z=(Math.random()-.5)*300;if(Math.abs(x-Math.sin((z+125)/2.5*.075)*19)<18)continue;
+cylinder(x,2,z,.55,4,wood);let crown=new THREE.Mesh(new THREE.ConeGeometry(3+Math.random()*2,8,7),green);crown.position.set(x,7,z);scene.add(crown)}
+const riverMat=new THREE.MeshStandardMaterial({color:0x3e91a2,roughness:.2,metalness:.1});
+let river=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-95,0,-120),new THREE.Vector3(-70,.1,-40),new THREE.Vector3(-100,.1,30),new THREE.Vector3(-65,.1,120)]),100,2.8,8,false),riverMat);scene.add(river);
+// village square / mosque / shops
+box(0,.03,0,45,.1,36,mat(0x77796d));
+box(-10,3,3,10,6,9,white);let dome=new THREE.Mesh(new THREE.SphereGeometry(3,12,8,0,Math.PI*2,0,Math.PI/2),mat(0x527e80));dome.position.set(-10,6,3);scene.add(dome);
+let minaret=cylinder(-16,9,3,.55,18,white);let tip=new THREE.Mesh(new THREE.ConeGeometry(.65,2,8),roof);tip.position.set(-16,19,3);scene.add(tip);
+for(let i=0;i<3;i++){let x=10+i*9;box(x,2,0,7,4,7,white);let aw=box(x,3.7,0,7,.5,7,roof);let sign=box(x,3.2,3.58,5,.5,.12,mat(0xe2b35e))}
+const signTexts=['HAMSİKÖY SÜTLAÇ','KÖY BAKKALI','ÇAY EVİ'];
+// player
+const player=new THREE.Group();scene.add(player);
+let body=new THREE.Mesh(new THREE.CapsuleGeometry(.65,1.0,4,8),blue);body.position.y=1.35;player.add(body);
+let head=new THREE.Mesh(new THREE.SphereGeometry(.42,10,8),mat(0xc99570));head.position.y=2.35;player.add(head);
+player.position.set(0,0,22);
+// vehicles
+const vehicles=[];
+function makeCar(x,z,color,type='ARABA'){let g=new THREE.Group();let chassis=new THREE.Mesh(new THREE.BoxGeometry(3.2,1.1,5.2),mat(color));chassis.position.y=1;g.add(chassis);let cab=new THREE.Mesh(new THREE.BoxGeometry(2.5,1.15,2.5),mat(0x9db9bf,.3));cab.position.set(0,2, -.2);g.add(cab);for(let xx of [-1.55,1.55])for(let zz of [-1.7,1.7]){let w=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.32,10),mat(0x17191a));w.rotation.z=Math.PI/2;w.position.set(xx,.55,zz);g.add(w)}g.position.set(x,0,z);scene.add(g);vehicles.push({g,speed:0,type});return g}
+makeCar(3,18,0xb54d3f);makeCar(28,-28,0x356b8a,'MİNİBÜS').scale.set(1.25,1.15,1.25);makeCar(-28,45,0x9b9b8b,'PİKAP');makeCar(32,65,0x5b625f,'KAMYON').scale.set(1.5,1.3,1.5);
+// NPCs
+const npcs=[];for(let i=0;i<14;i++){let n=new THREE.Group();let b=new THREE.Mesh(new THREE.CapsuleGeometry(.5,.9,3,6),mat([0x9d563d,0x526b4e,0x9b854d,0x465b83][i%4]));b.position.y=1.1;n.add(b);let h=new THREE.Mesh(new THREE.SphereGeometry(.34,8,6),mat(0xc99470));h.position.y=2;n.add(h);let z=-70+i*11,x=Math.sin(i*1.7)*28;n.position.set(x,0,z);scene.add(n);npcs.push(n)}
+let driving=null,day=1,time=8,weather=0,money=250,joy={x:0,y:0},keys={};let yaw=0,pitch=.25,camTouch=null;
+const $=id=>document.getElementById(id);
+function toast(t){$('toast').textContent=t;$('toast').style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').style.display='none',2600)}
+function nearestVehicle(){let best=null,dist=8;for(let v of vehicles){let d=v.g.position.distanceTo(player.position);if(d<dist){dist=d;best=v}}return best}
+function enterExit(){if(driving){player.position.copy(driving.g.position);player.position.y=0;driving.speed=0;driving=null;toast('Araçtan indin.');return}let v=nearestVehicle();if(v){driving=v;toast(v.type+' kullanıyorsun.');}else toast('Yakında binilebilir araç yok.')}
+$('vehicle').onclick=enterExit;
+$('interact').onclick=()=>{let near=npcs.find(n=>n.position.distanceTo(player.position)<5);if(near){toast('Köylü: Hoş geldin! Hamsiköy’ün sütlacını denemelisin.');return}if(player.position.distanceTo(new THREE.Vector3(10,0,0))<16){toast('Sütlaç dükkânı: Bir porsiyon sütlaç aldın!');money=Math.max(0,money-45);$('money').textContent=money;return}toast('Etkileşim için bir köylüye veya dükkâna yaklaş.')}
+$('weatherBtn').onclick=()=>{weather=(weather+1)%3;setWeather()};
+function setWeather(){let labels=['Güneşli','Sisli','Yağmurlu'];$('weather').textContent=labels[weather];scene.fog.density=0;scene.fog.near=weather===1?15:65;scene.fog.far=weather===1?105:260;scene.background=new THREE.Color(weather===1?0x879b9b:weather===2?0x657a80:0x9cc7d0);toast(labels[weather]+' hava başladı.')}
+$('save').onclick=()=>{localStorage.setItem('hamsikoy-save',JSON.stringify({x:player.position.x,z:player.position.z,yaw,day,time,money}));toast('Oyun kaydedildi.');};
+try{let s=JSON.parse(localStorage.getItem('hamsikoy-save'));if(s){player.position.set(s.x,0,s.z);yaw=s.yaw||0;day=s.day||1;time=s.time||8;money=s.money||250;$('money').textContent=money}}catch(e){}
+$('play').onclick=()=>{$('start').style.display='none';renderer.domElement.requestFullscreen?.().catch(()=>{});};
+function bindHold(id,fn){let el=$(id);el.addEventListener('pointerdown',e=>{e.preventDefault();fn(true)});['pointerup','pointercancel','pointerleave'].forEach(ev=>el.addEventListener(ev,()=>fn(false)))}
+bindHold('gas',v=>keys.gas=v);bindHold('brake',v=>keys.brake=v);bindHold('left',v=>keys.left=v);bindHold('right',v=>keys.right=v);bindHold('jump',v=>{if(v&&!driving)player.position.y=.7});
+$('mapBtn').onclick=()=>{$('map').style.display=$('map').style.display==='none'?'block':'none'};
+const stick=$('stick'),nub=$('nub');let stickId=null;
+stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(stickId);moveStick(e)});
+stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)moveStick(e)});
+function moveStick(e){let r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.min(43,Math.hypot(dx,dy)),a=Math.atan2(dy,dx);joy.x=Math.cos(a)*len/43;joy.y=Math.sin(a)*len/43;nub.style.transform=`translate(${joy.x*43}px,${joy.y*43}px)`}
+function endStick(){stickId=null;joy={x:0,y:0};nub.style.transform=''}
+stick.addEventListener('pointerup',endStick);stick.addEventListener('pointercancel',endStick);
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.clientX>innerWidth*.45)camTouch={x:e.clientX,y:e.clientY}});
+renderer.domElement.addEventListener('pointermove',e=>{if(camTouch){yaw-=(e.clientX-camTouch.x)*.006;pitch=Math.max(-.05,Math.min(.8,pitch+(e.clientY-camTouch.y)*.003));camTouch={x:e.clientX,y:e.clientY}}});
+renderer.domElement.addEventListener('pointerup',()=>camTouch=null);
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key==='e')enterExit()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+const clock=new THREE.Clock();
+function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04);time+=dt*.025;if(time>=24){time=0;day++}
+let movingX=joy.x+(keys.d?1:0)-(keys.a?1:0),movingY=joy.y+(keys.s?1:0)-(keys.w?1:0);
+if(driving){let steer=(keys.right?1:0)-(keys.left?1:0)+movingX;driving.speed+=(keys.gas?17:0)-(keys.brake?22:0);driving.speed*=.985;driving.speed=THREE.MathUtils.clamp(driving.speed,-9,25);driving.g.rotation.y+=steer*dt*(.8+Math.abs(driving.speed)*.035);driving.g.translateZ(-driving.speed*dt);player.position.copy(driving.g.position)}
+else{let speed=keys.shift?11:6;let fwd=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));let right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));let v=fwd.multiplyScalar(-movingY).add(right.multiplyScalar(movingX));if(v.length()>1)v.normalize();player.position.addScaledVector(v,speed*dt);if(v.length()>.05)player.rotation.y=Math.atan2(-v.x,-v.z);player.position.y=Math.max(0,player.position.y-dt*3)}
+// simple traffic/NPC idle
+npcs.forEach((n,i)=>{n.position.x+=Math.sin(performance.now()*.0003+i)*dt*.25});
+let target=driving?driving.g.position:player.position;let dist=driving?14:10;let desired=new THREE.Vector3(target.x+Math.sin(yaw)*dist, target.y+6+pitch*7, target.z+Math.cos(yaw)*dist);
+camera.position.lerp(desired,.12);camera.lookAt(target.x,target.y+1.4,target.z);
+let daylight=Math.max(.18,Math.sin((time/24)*Math.PI*2-Math.PI/2)*.5+.55);sun.intensity=daylight*2.2;hemi.intensity=.6+daylight;
+$('clock').textContent=String(Math.floor(time)).padStart(2,'0')+':'+String(Math.floor((time%1)*60)).padStart(2,'0');$('day').textContent=day;
+let c=$('map').getContext('2d');c.clearRect(0,0,180,180);c.fillStyle='#315c47';c.fillRect(0,0,180,180);c.strokeStyle='#aaa';c.lineWidth=8;c.beginPath();for(let i=0;i<roadPts.length;i++){let p=roadPts[i],x=90+p.x*.45,y=90+p.z*.45;i?c.lineTo(x,y):c.moveTo(x,y)}c.stroke();c.fillStyle='#e9c06d';c.beginPath();c.arc(90+target.x*.45,90+target.z*.45,4,0,7);c.fill();
+renderer.render(scene,camera)}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script></body></html>
